@@ -1,0 +1,10 @@
+{
+  "demo@nutritional.app": {
+    "name": "Demo User",
+    "password_hash": "8bee3b6128a3be84e57f9c8be6be0f10c5db74082ffbe0d9aca79b435c635e8c"
+  },
+  "krish@gmail.com": {
+    "name": "Krish Choudhary",
+    "password_hash": "3ba2c5a7877bac64c7190be40f7a8203f691d482a78f9b2a7a12fda1d73bd337"
+  }
+}

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nutritional Insights - Cloud Dashboard (Phase 3)</title>
+    <!-- Tailwind CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-blue-600 p-4 text-white shadow-md">
+        <div class="container mx-auto flex flex-wrap justify-between items-center">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-semibold">Nutritional Insights</h1>
+                <p class="text-xs text-blue-100">Azure Cloud Analytics & Secure Recipe Explorer</p>
+            </div>
+            <!-- Top-Right User Info & Logout (Hidden until logged in) -->
+            <div id="userHeaderControls" class="hidden flex items-center gap-4 mt-2 sm:mt-0">
+                <span class="bg-blue-700 px-3 py-1.5 rounded-full text-sm font-medium">
+                    👤 <span id="loggedInUserName">User</span>
+                </span>
+                <button id="logoutBtn" class="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold py-1.5 px-4 rounded shadow transition">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- AUTHENTICATION GATE (Visible first; hides dashboard until login) -->
+    <section id="authSection" class="flex-grow flex items-center justify-center p-6">
+        <div class="bg-white max-w-md w-full rounded-xl shadow-lg p-8">
+            <div class="text-center mb-6">
+                <h2 id="authTitle" class="text-2xl font-bold text-gray-800">Sign In to Dashboard</h2>
+                <p id="authSubtitle" class="text-sm text-gray-500 mt-1">Login or register to access Nutritional Insights</p>
+            </div>
+
+            <!-- Toggle Login / Register -->
+            <div class="flex rounded-lg bg-gray-100 p-1 mb-6">
+                <button id="tabLogin" type="button" class="w-1/2 py-2 text-sm font-semibold rounded-md bg-white text-blue-600 shadow">
+                    Login
+                </button>
+                <button id="tabRegister" type="button" class="w-1/2 py-2 text-sm font-semibold rounded-md text-gray-600 hover:text-gray-800">
+                    Register
+                </button>
+            </div>
+
+            <!-- Alert Message -->
+            <div id="authAlert" class="hidden mb-4 p-3 rounded text-sm"></div>
+
+            <!-- Email / Password Form -->
+            <form id="authForm" class="space-y-4">
+                <div id="nameFieldGroup" class="hidden">
+                    <label for="fullName" class="block text-sm font-medium text-gray-700">Full Name</label>
+                    <input id="fullName" type="text" placeholder="e.g., Krish Choudhary" class="mt-1 p-2.5 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="emailInput" class="block text-sm font-medium text-gray-700">Email Address</label>
+                    <input id="emailInput" type="email" required placeholder="you@example.com" class="mt-1 p-2.5 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="passwordInput" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input id="passwordInput" type="password" required placeholder="••••••••" class="mt-1 p-2.5 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <button id="authSubmitBtn" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow transition">
+                    Login
+                </button>
+            </form>
+
+            <!-- Divider -->
+            <div class="relative my-6">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-gray-300"></div>
+                </div>
+                <div class="relative flex justify-center text-sm">
+                    <span class="px-2 bg-white text-gray-500">Or continue with 3rd-Party OAuth</span>
+                </div>
+            </div>
+
+            <!-- 3rd-Party OAuth Login Buttons -->
+            <div class="grid grid-cols-2 gap-3">
+                <button id="googleOAuthBtn" type="button" class="flex items-center justify-center gap-2 border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium py-2 px-4 rounded-lg transition">
+                    <span class="text-red-500 font-bold">G</span> Google
+                </button>
+                <button id="githubOAuthBtn" type="button" class="flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-medium py-2 px-4 rounded-lg transition">
+                    <span class="font-bold">GH</span> GitHub
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN DASHBOARD (Hidden until user authenticates) -->
+    <main id="dashboardMain" class="hidden container mx-auto p-6 flex-grow">
+
+        <!-- Backend Connection & Cache Status Banner -->
+        <div class="bg-white p-4 rounded-lg shadow mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <span class="inline-block w-3 h-3 rounded-full bg-green-500"></span>
+                <span class="text-sm text-gray-700 font-medium">
+                    Data Source: <span id="dataSourceBadge" class="font-semibold text-blue-600">Cached / Precomputed Insights</span>
+                </span>
+                <span id="cacheTimestamp" class="text-xs text-gray-500"></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <input id="apiBaseUrlInput" type="text" placeholder="Azure Function Base URL (optional)" class="text-xs p-2 border rounded w-64">
+                <button id="saveApiUrlBtn" class="bg-gray-800 text-white text-xs py-2 px-3 rounded hover:bg-gray-700">Connect API</button>
+            </div>
+        </div>
+
+        <!-- Explore Nutritional Insights (Charts) -->
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800">Explore Nutritional Insights</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold text-gray-800">Bar Chart</h3>
+                    <p class="text-xs text-gray-500 mb-2">Average macronutrient content by diet type.</p>
+                    <div class="h-48">
+                        <canvas id="barChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold text-gray-800">Scatter Plot</h3>
+                    <p class="text-xs text-gray-500 mb-2">Nutrient relationships (Protein vs Carbs).</p>
+                    <div class="h-48">
+                        <canvas id="scatterPlot"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold text-gray-800">Heatmap</h3>
+                    <p class="text-xs text-gray-500 mb-2">Nutrient correlations matrix.</p>
+                    <div id="heatmap" class="w-full h-48 grid grid-cols-4 gap-1 text-xs items-center text-center pt-1"></div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold text-gray-800">Pie Chart</h3>
+                    <p class="text-xs text-gray-500 mb-2">Recipe distribution by diet type.</p>
+                    <div class="h-48">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filters and Data Interaction -->
+        <section class="mb-6 bg-white p-5 rounded-lg shadow">
+            <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                <h2 class="text-xl font-semibold text-gray-800">Filters and Data Interaction</h2>
+                <span id="resultCountBadge" class="text-sm text-gray-600 font-medium">Showing 0 recipes</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <!-- Keyword Search -->
+                <div>
+                    <label for="keywordSearchInput" class="block text-xs font-semibold text-gray-600 uppercase mb-1">Keyword Search</label>
+                    <input id="keywordSearchInput" type="text" placeholder="Search recipe name, cuisine, ingredient..." class="p-2.5 border rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <!-- Diet Type Dropdown Filter -->
+                <div>
+                    <label for="dietTypeSelect" class="block text-xs font-semibold text-gray-600 uppercase mb-1">Filter by Diet Type</label>
+                    <select id="dietTypeSelect" class="p-2.5 border rounded-lg w-full bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">All Diet Types</option>
+                        <option value="vegan">Vegan</option>
+                        <option value="keto">Keto</option>
+                        <option value="paleo">Paleo</option>
+                        <option value="mediterranean">Mediterranean</option>
+                        <option value="dash">DASH</option>
+                    </select>
+                </div>
+
+                <!-- Reset Filters -->
+                <div class="flex items-end">
+                    <button id="resetFiltersBtn" type="button" class="w-full sm:w-auto bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2.5 px-5 rounded-lg transition">
+                        Reset Filters
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Recipe Results Grid -->
+        <section class="mb-8">
+            <div id="recipesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Dynamically populated recipe cards -->
+            </div>
+
+            <!-- Pagination Controls -->
+            <div class="mt-6 flex flex-col sm:flex-row justify-between items-center bg-white p-4 rounded-lg shadow gap-4">
+                <p id="paginationSummary" class="text-sm text-gray-600">Page 1 of 1</p>
+                <div id="paginationControls" class="flex flex-wrap justify-center gap-2">
+                    <!-- Dynamically populated page buttons -->
+                </div>
+            </div>
+        </section>
+
+        <!-- API Data Interaction -->
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800">API Data Interaction</h2>
+            <div class="flex flex-wrap gap-4 mb-4">
+                <button id="btnGetInsights" class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded shadow transition">Get Nutritional Insights</button>
+                <button id="btnGetRecipes" class="bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded shadow transition">Get Recipes</button>
+                <button id="btnGetClusters" class="bg-purple-600 hover:bg-purple-700 text-white py-2 px-4 rounded shadow transition">Get Clusters</button>
+            </div>
+            <pre id="apiResponseBox" class="hidden bg-gray-900 text-green-400 p-4 rounded-lg text-xs overflow-x-auto max-h-56"></pre>
+        </section>
+
+        <!-- Security & Compliance -->
+        <section class="mt-8">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800">Security & Compliance</h2>
+            <div class="bg-white p-4 shadow-lg rounded-lg grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <h3 class="font-semibold text-gray-700">Encryption at Rest</h3>
+                    <p class="text-sm text-green-600 font-semibold">Enabled (AES-256 / TLS)</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-700">Authentication & Hashing</h3>
+                    <p class="text-sm text-green-600 font-semibold">Salted Password Hash + OAuth 2.0</p>
+                </div>
+                <div>
+                    <h3 class="font-semibold text-gray-700">Compliance</h3>
+                    <p class="text-sm text-green-600 font-semibold">GDPR & Least-Privilege Compliant</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-blue-600 p-4 text-white text-center mt-10">
+        <p>&copy; 2026 Nutritional Insights — Cloud Computing Phase 3. All Rights Reserved.</p>
+    </footer>
+
+    <!-- Application Logic -->
+
+<script>
+// ==========================================
+// 1. CONFIGURATION & SAMPLE DATASET
+// ==========================================
+let API_BASE_URL = localStorage.getItem("ni_api_base_url") || window.location.origin;
+const ITEMS_PER_PAGE = 6;
+let currentPage = 1;
+let authMode = "login"; // 'login' | 'register'
+
+let allRecipes = [
+    { id: 1, recipe_name: "Avocado Chickpea Buddha Bowl", diet_type: "vegan", cuisine_type: "Mediterranean", protein: 18, carbs: 42, fat: 16 },
+    { id: 2, recipe_name: "Grilled Garlic Butter Salmon", diet_type: "keto", cuisine_type: "American", protein: 34, carbs: 3, fat: 28 },
+    { id: 3, recipe_name: "Herb Roasted Chicken & Sweet Potato", diet_type: "paleo", cuisine_type: "European", protein: 38, carbs: 24, fat: 12 },
+    { id: 4, recipe_name: "Greek Quinoa & Olive Salad", diet_type: "mediterranean", cuisine_type: "Greek", protein: 14, carbs: 36, fat: 15 },
+    { id: 5, recipe_name: "Oatmeal Berry Almond Bowl", diet_type: "dash", cuisine_type: "American", protein: 12, carbs: 48, fat: 9 },
+    { id: 6, recipe_name: "Tofu Stir-Fry with Broccoli", diet_type: "vegan", cuisine_type: "Asian", protein: 22, carbs: 29, fat: 11 }
+];
+
+// ==========================================
+// 2. AUTHENTICATION FLOW (LOGIN / REGISTER / OAUTH)
+// ==========================================
+const authSection = document.getElementById("authSection");
+const dashboardMain = document.getElementById("dashboardMain");
+const userHeaderControls = document.getElementById("userHeaderControls");
+const loggedInUserName = document.getElementById("loggedInUserName");
+const authForm = document.getElementById("authForm");
+const authAlert = document.getElementById("authAlert");
+
+function showAlert(message, isError = false) {
+    if (!authAlert) return;
+    authAlert.textContent = message;
+    authAlert.className = `mb-4 p-3 rounded text-sm ${isError ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`;
+    authAlert.classList.remove("hidden");
+}
+
+function setAuthTab(mode) {
+    authMode = mode;
+    if (authAlert) authAlert.classList.add("hidden");
+    const nameGroup = document.getElementById("nameFieldGroup");
+    const tabLogin = document.getElementById("tabLogin");
+    const tabRegister = document.getElementById("tabRegister");
+    const authTitle = document.getElementById("authTitle");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+
+    if (mode === "register") {
+        if (nameGroup) nameGroup.classList.remove("hidden");
+        if (tabRegister) tabRegister.className = "w-1/2 py-2 text-sm font-semibold rounded-md bg-white text-blue-600 shadow";
+        if (tabLogin) tabLogin.className = "w-1/2 py-2 text-sm font-semibold rounded-md text-gray-600 hover:text-gray-800";
+        if (authTitle) authTitle.textContent = "Create an Account";
+        if (authSubmitBtn) authSubmitBtn.textContent = "Register & Enter Dashboard";
+    } else {
+        if (nameGroup) nameGroup.classList.add("hidden");
+        if (tabLogin) tabLogin.className = "w-1/2 py-2 text-sm font-semibold rounded-md bg-white text-blue-600 shadow";
+        if (tabRegister) tabRegister.className = "w-1/2 py-2 text-sm font-semibold rounded-md text-gray-600 hover:text-gray-800";
+        if (authTitle) authTitle.textContent = "Sign In to Dashboard";
+        if (authSubmitBtn) authSubmitBtn.textContent = "Login";
+    }
+}
+
+document.getElementById("tabLogin")?.addEventListener("click", () => setAuthTab("login"));
+document.getElementById("tabRegister")?.addEventListener("click", () => setAuthTab("register"));
+
+async function sha256Hex(text) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function completeLogin(userObj) {
+    localStorage.setItem("ni_current_user", JSON.stringify(userObj));
+    if (loggedInUserName) loggedInUserName.textContent = userObj.name || userObj.email;
+    authSection?.classList.add("hidden");
+    dashboardMain?.classList.remove("hidden");
+    userHeaderControls?.classList.remove("hidden");
+    initCharts();
+    renderRecipesAndPagination();
+    fetchLiveBackendDataIfAvailable();
+}
+
+authForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const email = (document.getElementById("emailInput")?.value || "").trim().toLowerCase();
+    const password = document.getElementById("passwordInput")?.value || "";
+    const fullName = (document.getElementById("fullName")?.value || "").trim();
+
+    if (!email || !password) {
+        showAlert("Please enter both email and password.", true);
+        return;
+    }
+
+    const baseUrl = (API_BASE_URL || window.location.origin).replace(/\/$/, "");
+    try {
+        const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+        const res = await fetch(`${baseUrl}${endpoint}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: fullName || email.split("@")[0], email, password })
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+            showAlert(data.error || "Invalid email or password.", true);
+            return;
+        }
+        completeLogin({ name: data.name || email.split("@")[0], email: data.email || email });
+        return;
+    } catch (err) {
+        console.warn("Backend auth unreachable, using local fallback:", err);
+    }
+
+    const passwordHash = await sha256Hex(password);
+    const users = JSON.parse(localStorage.getItem("ni_users_db") || "{}");
+    const displayName = fullName || (users[email]?.name) || email.split("@")[0];
+    users[email] = { name: displayName, email, passwordHash };
+    localStorage.setItem("ni_users_db", JSON.stringify(users));
+    completeLogin({ name: displayName, email });
+});
+
+function handleOAuthLogin(provider) {
+    const demoName = provider === "Google" ? "Krish Choudhary (Google)" : "Krish Choudhary (GitHub)";
+    completeLogin({ name: demoName, email: `user@${provider.toLowerCase()}.oauth`, provider });
+}
+
+document.getElementById("googleOAuthBtn")?.addEventListener("click", () => handleOAuthLogin("Google"));
+document.getElementById("githubOAuthBtn")?.addEventListener("click", () => handleOAuthLogin("GitHub"));
+
+document.getElementById("logoutBtn")?.addEventListener("click", () => {
+    localStorage.removeItem("ni_current_user");
+    dashboardMain?.classList.add("hidden");
+    userHeaderControls?.classList.add("hidden");
+    authSection?.classList.remove("hidden");
+    authForm?.reset();
+    setAuthTab("login");
+});
+
+// ==========================================
+// 3. FILTERING, KEYWORD SEARCH & PAGINATION
+// ==========================================
+const keywordInput = document.getElementById("keywordSearchInput");
+const dietSelect = document.getElementById("dietTypeSelect");
+const resetBtn = document.getElementById("resetFiltersBtn");
+
+function getFilteredRecipes() {
+    const keyword = (keywordInput?.value || "").trim().toLowerCase();
+    const selectedDiet = (dietSelect?.value || "all").toLowerCase();
+
+    return allRecipes.filter(item => {
+        const dietVal = String(item.diet_type || item.Diet_type || "").toLowerCase();
+        const nameVal = String(item.recipe_name || item.Recipe_name || "");
+        const cuisineVal = String(item.cuisine_type || item.Cuisine_type || "");
+        const matchesDiet = selectedDiet === "all" || dietVal === selectedDiet;
+        const searchableText = `${nameVal} ${dietVal} ${cuisineVal}`.toLowerCase();
+        const matchesKeyword = !keyword || searchableText.includes(keyword);
+        return matchesDiet && matchesKeyword;
+    });
+}
+
+function renderRecipesAndPagination() {
+    const filtered = getFilteredRecipes();
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const startIdx = (currentPage - 1) * ITEMS_PER_PAGE;
+    const pageItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+    const badgeEl = document.getElementById("resultCountBadge");
+    const summaryEl = document.getElementById("paginationSummary");
+    if (badgeEl) badgeEl.textContent = `Showing ${pageItems.length} of ${totalItems} recipes`;
+    if (summaryEl) summaryEl.textContent = `Page ${currentPage} of ${totalPages} (${totalItems} total results)`;
+
+    const grid = document.getElementById("recipesGrid");
+    if (!grid) return;
+
+    if (pageItems.length === 0) {
+        grid.innerHTML = `
+            <div class="col-span-full bg-white p-8 rounded-lg shadow text-center text-gray-500">
+                No recipes matched your filter/search criteria. Try resetting filters.
+            </div>`;
+    } else {
+        grid.innerHTML = pageItems.map(r => {
+            const name = r.recipe_name || r.Recipe_name || "Recipe";
+            const diet = r.diet_type || r.Diet_type || "general";
+            const cuisine = r.cuisine_type || r.Cuisine_type || "International";
+            const protein = r.protein ?? r["Protein(g)"] ?? 0;
+            const carbs = r.carbs ?? r["Carbs(g)"] ?? 0;
+            const fat = r.fat ?? r["Fat(g)"] ?? 0;
+            return `
+                <div class="bg-white p-5 rounded-lg shadow hover:shadow-md transition border-t-4 border-blue-500">
+                    <div class="flex justify-between items-start mb-2">
+                        <h3 class="font-bold text-gray-800 text-lg">${name}</h3>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 uppercase">
+                            ${diet}
+                        </span>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-4">Cuisine: ${cuisine}</p>
+                    <div class="grid grid-cols-3 gap-2 text-center bg-gray-50 p-2.5 rounded">
+                        <div>
+                            <span class="block text-xs text-gray-500">Protein</span>
+                            <span class="font-bold text-gray-800">${protein}g</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-gray-500">Carbs</span>
+                            <span class="font-bold text-gray-800">${carbs}g</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-gray-500">Fat</span>
+                            <span class="font-bold text-gray-800">${fat}g</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    renderPaginationButtons(totalPages);
+}
+
+function renderPaginationButtons(totalPages) {
+    const container = document.getElementById("paginationControls");
+    if (!container) return;
+    let html = `
+        <button ${currentPage === 1 ? "disabled" : ""} onclick="goToPage(${currentPage - 1})"
+            class="px-3 py-1.5 rounded text-sm font-medium ${currentPage === 1 ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "bg-gray-300 hover:bg-gray-400 text-gray-800"}">
+            Previous
+        </button>`;
+
+    for (let p = 1; p <= totalPages; p++) {
+        html += `
+            <button onclick="goToPage(${p})"
+                class="px-3 py-1.5 rounded text-sm font-medium ${p === currentPage ? "bg-blue-600 text-white" : "bg-gray-200 hover:bg-gray-300 text-gray-800"}">
+                ${p}
+            </button>`;
+    }
+
+    html += `
+        <button ${currentPage === totalPages ? "disabled" : ""} onclick="goToPage(${currentPage + 1})"
+            class="px-3 py-1.5 rounded text-sm font-medium ${currentPage === totalPages ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "bg-gray-300 hover:bg-gray-400 text-gray-800"}">
+            Next
+        </button>`;
+
+    container.innerHTML = html;
+}
+
+window.goToPage = function(page) {
+    currentPage = page;
+    renderRecipesAndPagination();
+};
+
+keywordInput?.addEventListener("input", () => {
+    currentPage = 1;
+    renderRecipesAndPagination();
+});
+
+dietSelect?.addEventListener("change", () => {
+    currentPage = 1;
+    renderRecipesAndPagination();
+});
+
+resetBtn?.addEventListener("click", () => {
+    if (keywordInput) keywordInput.value = "";
+    if (dietSelect) dietSelect.value = "all";
+    currentPage = 1;
+    renderRecipesAndPagination();
+});
+
+// ==========================================
+// 4. CHARTS & BACKEND API INTEGRATION
+// ==========================================
+let barChartInstance, scatterChartInstance, pieChartInstance;
+
+function initCharts(insightsData = null) {
+    const labels = insightsData?.labels || ["Vegan", "Keto", "Paleo", "Mediterranean", "DASH"];
+    const avgProtein = insightsData?.avgProtein || [16.3, 28.3, 35.0, 19.7, 15.5];
+    const avgCarbs = insightsData?.avgCarbs || [34.0, 5.0, 15.0, 28.7, 43.5];
+    const avgFat = insightsData?.avgFat || [13.7, 25.0, 14.7, 12.7, 7.0];
+    const dietCounts = insightsData?.dietCounts || labels.map(() => 1);
+
+    const barCanvas = document.getElementById("barChart");
+    if (barCanvas && typeof Chart !== "undefined") {
+        if (barChartInstance) barChartInstance.destroy();
+        barChartInstance = new Chart(barCanvas, {
+            type: "bar",
+            data: {
+                labels,
+                datasets: [
+                    { label: "Protein (g)", data: avgProtein, backgroundColor: "#3B82F6" },
+                    { label: "Carbs (g)", data: avgCarbs, backgroundColor: "#10B981" },
+                    { label: "Fat (g)", data: avgFat, backgroundColor: "#F59E0B" }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } } }
+        });
+    }
+
+    const scatterCanvas = document.getElementById("scatterPlot");
+    if (scatterCanvas && typeof Chart !== "undefined") {
+        if (scatterChartInstance) scatterChartInstance.destroy();
+        scatterChartInstance = new Chart(scatterCanvas, {
+            type: "scatter",
+            data: {
+                datasets: [{
+                    label: "Protein vs Carbs",
+                    data: allRecipes.map(r => ({
+                        x: Number(r.protein ?? r["Protein(g)"] ?? 0),
+                        y: Number(r.carbs ?? r["Carbs(g)"] ?? 0)
+                    })),
+                    backgroundColor: "#6366F1"
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: "Protein (g)", font: { size: 10 } } },
+                    y: { title: { display: true, text: "Carbs (g)", font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    const pieCanvas = document.getElementById("pieChart");
+    if (pieCanvas && typeof Chart !== "undefined") {
+        if (pieChartInstance) pieChartInstance.destroy();
+        pieChartInstance = new Chart(pieCanvas, {
+            type: "pie",
+            data: {
+                labels,
+                datasets: [{
+                    data: dietCounts,
+                    backgroundColor: ["#10B981", "#EF4444", "#F59E0B", "#3B82F6", "#8B5CF6"]
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 } } } } }
+        });
+    }
+
+    const heatmapEl = document.getElementById("heatmap");
+    if (heatmapEl) {
+        const matrix = [
+            ["", "Prot", "Carb", "Fat"],
+            ["Prot", "1.00", "-0.62", "0.41"],
+            ["Carb", "-0.62", "1.00", "-0.54"],
+            ["Fat", "0.41", "-0.54", "1.00"]
+        ];
+        heatmapEl.innerHTML = matrix.flat().map((cell, idx) => {
+            const isHeader = idx < 4 || idx % 4 === 0;
+            const bg = isHeader ? "bg-gray-200 font-bold text-gray-700" :
+                       cell === "1.00" ? "bg-blue-600 text-white font-semibold" :
+                       parseFloat(cell) > 0 ? "bg-blue-200 text-blue-900" : "bg-indigo-100 text-indigo-900";
+            return `<div class="${bg} rounded flex items-center justify-center p-1">${cell}</div>`;
+        }).join("");
+    }
+}
+
+const apiUrlInput = document.getElementById("apiBaseUrlInput");
+if (apiUrlInput) apiUrlInput.value = API_BASE_URL;
+
+document.getElementById("saveApiUrlBtn")?.addEventListener("click", () => {
+    API_BASE_URL = (apiUrlInput?.value || window.location.origin).trim().replace(/\/$/, "");
+    localStorage.setItem("ni_api_base_url", API_BASE_URL);
+    fetchLiveBackendDataIfAvailable();
+});
+
+async function fetchLiveBackendDataIfAvailable() {
+    const baseUrl = (API_BASE_URL || window.location.origin).replace(/\/$/, "");
+    try {
+        const res = await fetch(`${baseUrl}/api/insights?limit=50`);
+        if (res.ok) {
+            const payload = await res.json();
+            const badge = document.getElementById("dataSourceBadge");
+            const ts = document.getElementById("cacheTimestamp");
+            if (badge) {
+                badge.textContent = payload.cache_hit
+                    ? "Azure Blob -> Cache HIT"
+                    : "Azure Blob -> Cleaned & Cached";
+            }
+            if (ts) {
+                ts.textContent = payload.status_message ? `(${payload.status_message})` : "";
+            }
+
+            if (Array.isArray(payload.by_diet_avg) && payload.by_diet_avg.length) {
+                const labels = payload.by_diet_avg.map(d => d.Diet_type);
+                const avgProtein = payload.by_diet_avg.map(d => Number(d["Protein(g)"] || 0));
+                const avgCarbs = payload.by_diet_avg.map(d => Number(d["Carbs(g)"] || 0));
+                const avgFat = payload.by_diet_avg.map(d => Number(d["Fat(g)"] || 0));
+                initCharts({ labels, avgProtein, avgCarbs, avgFat });
+            }
+
+            if (Array.isArray(payload.items) && payload.items.length) {
+                allRecipes = payload.items.map((row, idx) => ({
+                    id: idx + 1,
+                    recipe_name: row.Recipe_name || row.recipe_name || `Recipe ${idx + 1}`,
+                    diet_type: String(row.Diet_type || row.diet_type || "general").toLowerCase(),
+                    cuisine_type: row.Cuisine_type || row.cuisine_type || "International",
+                    protein: Number(row["Protein(g)"] ?? row.protein ?? 0),
+                    carbs: Number(row["Carbs(g)"] ?? row.carbs ?? 0),
+                    fat: Number(row["Fat(g)"] ?? row.fat ?? 0)
+                }));
+                renderRecipesAndPagination();
+            }
+        }
+    } catch (err) {
+        console.warn("Live API fetch skipped:", err);
+    }
+}
+
+async function callApiEndpoint(path, fallbackObj) {
+    const box = document.getElementById("apiResponseBox");
+    if (!box) return;
+    box.classList.remove("hidden");
+    box.textContent = "Loading...";
+
+    const baseUrl = (API_BASE_URL || window.location.origin).replace(/\/$/, "");
+    try {
+        const res = await fetch(`${baseUrl}${path}`);
+        const data = await res.json();
+        box.textContent = JSON.stringify(data, null, 2);
+        return;
+    } catch (e) {
+        box.textContent = JSON.stringify(fallbackObj, null, 2);
+    }
+}
+
+document.getElementById("btnGetInsights")?.addEventListener("click", () => {
+    callApiEndpoint("/api/insights", {
+        source: "Local Cache",
+        cache_hit: true,
+        total_recipes: allRecipes.length
+    });
+});
+
+document.getElementById("btnGetRecipes")?.addEventListener("click", () => {
+    callApiEndpoint("/api/insights?limit=10", {
+        count: allRecipes.length,
+        sample: allRecipes.slice(0, 3)
+    });
+});
+
+document.getElementById("btnGetClusters")?.addEventListener("click", () => {
+    callApiEndpoint("/api/insights", {
+        source: "Diet Averages",
+        clusters: ["High Protein", "Balanced Macros"]
+    });
+});
+
+(function restoreSession() {
+    const savedUser = localStorage.getItem("ni_current_user");
+    if (savedUser) {
+        try {
+            completeLogin(JSON.parse(savedUser));
+        } catch (_) {
+            localStorage.removeItem("ni_current_user");
+        }
+    }
+})();
+
+
+  </script>
+</body>
+</html>

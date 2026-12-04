@@ -1,0 +1,46 @@
+{
+  "blob_name": "All_Diets.csv",
+  "blob_hash": "a0ec028ad7063855dcf04315887e0ac0700898de8229ba19af9a33820d5ae66e",
+  "last_cleaned_at": "2026-12-03T15:38:37.820607+00:00",
+  "total_recipes": 3,
+  "by_diet_avg": [
+    {
+      "Diet_type": "keto",
+      "Protein(g)": 35.0,
+      "Carbs(g)": 5.0,
+      "Fat(g)": 25.0
+    },
+    {
+      "Diet_type": "vegan",
+      "Protein(g)": 17.0,
+      "Carbs(g)": 21.0,
+      "Fat(g)": 12.0
+    }
+  ],
+  "recipes": [
+    {
+      "Recipe_name": "Avocado Salad",
+      "Diet_type": "vegan",
+      "Cuisine_type": "Mediterranean",
+      "Protein(g)": 12,
+      "Carbs(g)": 24,
+      "Fat(g)": 14
+    },
+    {
+      "Recipe_name": "Keto Chicken Bowl",
+      "Diet_type": "keto",
+      "Cuisine_type": "American",
+      "Protein(g)": 35,
+      "Carbs(g)": 5,
+      "Fat(g)": 25
+    },
+    {
+      "Recipe_name": "Tofu Stir Fry",
+      "Diet_type": "vegan",
+      "Cuisine_type": "Asian",
+      "Protein(g)": 22,
+      "Carbs(g)": 18,
+      "Fat(g)": 10
+    }
+  ]
+}

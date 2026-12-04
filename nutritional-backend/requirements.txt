@@ -1,0 +1,4 @@
+flask
+flask-cors
+azure-storage-blob
+pandas
